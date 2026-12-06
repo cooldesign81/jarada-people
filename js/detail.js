@@ -289,7 +289,7 @@ function drawLimited() {
 // 날짜 칸 안내 (최고관리자 외에는 입력할 수 없다)
 function piLockNote() {
   if (isSuper()) return "";
-  return `<div class="notice" style="margin-top:12px" id="dPiNote">교육시작일·근로시작일·4대보험 등록일·퇴사일은 회사 기록이라 <b>최고관리자만 입력</b>할 수 있습니다. 주소·계좌·보호자 정보는 언제든 직접 저장할 수 있습니다.</div>`;
+  return `<div class="notice" style="margin-top:12px" id="dPiNote">교육시작일·근로시작일·4대보험 적용일·퇴사일은 회사 기록이라 <b>최고관리자만 입력</b>할 수 있습니다. 주소·계좌·보호자 정보는 언제든 직접 저장할 수 있습니다.</div>`;
 }
 // 최고관리자: 다른 직원의 주민번호 ‘수정 허용’ 열기/닫기
 function unlockCardHtml() {
@@ -488,13 +488,13 @@ function bindRrn() {
       if (!canSeeFront()) $("dFront").value = "";
       rrnStatus();
       audit("rrn_save", { targetEmployeeId: cur.id, detail: [front && "앞자리", back && "뒷자리"].filter(Boolean).join("·") });
-      // 생년월일이 비어 있으면 주민번호로 채운다 (직원 정보를 고칠 권한이 있는 사람이 저장할 때만)
+      // 생년월일은 주민번호를 따른다: 비어 있거나 다르면 주민번호로 바꾼다 (직원 정보를 고칠 권한이 있는 사람이 저장할 때만)
       let filled = "";
-      if (!cur.emp.birthDate && can("empWrite")) {
+      if (can("empWrite")) {
         const f6 = front || cur.front, b1 = (back || cur.back || "")[0] || "", bd = birthFromRrn(f6, b1);
-        if (bd) { try { await updateDoc(doc(db, "employees", cur.id), { birthDate: bd, updatedAt: serverTimestamp() }); cur.emp.birthDate = bd; filled = bd; } catch (e2) { console.warn("생년월일 자동 입력 실패", e2.code || e2); } }
+        if (bd && bd !== cur.emp.birthDate) { try { await updateDoc(doc(db, "employees", cur.id), { birthDate: bd, updatedAt: serverTimestamp() }); cur.emp.birthDate = bd; filled = bd; } catch (e2) { console.warn("생년월일 자동 입력 실패", e2.code || e2); } }
       }
-      toast(filled ? `저장했습니다 (생년월일 ${filled}도 채웠습니다)` : "저장했습니다");
+      toast(filled ? `저장했습니다 (생년월일도 ${filled}로 맞췄습니다)` : "저장했습니다");
       if (selfEditor()) draw();   // 입력한 주민번호 칸이 바로 잠기도록 다시 그린다
     } catch (e) { console.error(e); toast(errMsg(e), true); }
   });

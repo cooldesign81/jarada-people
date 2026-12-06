@@ -17,7 +17,8 @@ import { birthFromRrn } from "./rrn.js";
 import { initDetail, renderDetail, renderMyDocs, lockDocs, bindCertModal, deleteEmployeeData } from "./detail.js";
 import { initLeave, loadLeaves, loadEvents, renderLeaves, pendingCount } from "./leave.js";
 import { initAdmin, renderAdmin } from "./admin.js";
-import { exportEmployees } from "./export.js";
+import { exportEmployees, downloadText } from "./export.js";
+import { PERSONAL_FIELDS } from "./schema.js";
 import { renderTodo } from "./todo.js";
 import { renderCharts, renderOrgChart } from "./charts.js";
 import { initPayslips, loadMyPayslips, renderMyPayslips, unseenSlips } from "./payslips.js";
@@ -307,7 +308,7 @@ function route() {
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.view === nav.id));
   if (nav.id !== "docs") lockDocs();   // ‘내 서류’는 들어올 때마다 비밀번호 확인
   showView(nav.view);
-  ({ dash: renderDash, calendar: renderCalendar, leaves: renderLeaves, notices: renderNotices, payslips: renderMyPayslips, payrun: renderPayrun, employees: () => renderEmployees(), orgs: renderOrgs, admin: renderAdmin, me: renderMe, docs: renderDocs })[nav.id]();
+  ({ dash: renderDash, calendar: renderCalendar, leaves: renderLeaves, notices: renderNotices, payslips: renderMyPayslips, payrun: renderPayrun, employees: () => { piCache.clear(); renderEmployees(); }, orgs: renderOrgs, admin: renderAdmin, me: renderMe, docs: renderDocs })[nav.id]();
   updateBadges();
 }
 window.addEventListener("hashchange", route);
@@ -384,7 +385,28 @@ const LIST_COLS = [
   { k: "birthDate", l: "생년월일", cls: "sub", v: (e) => esc(fmtDate(e.birthDate)), s: (e) => e.birthDate || "" },
   { k: "contractEndDate", l: "계약 만료일", cls: "sub", v: (e) => esc(fmtDate(e.contractEndDate)), s: (e) => e.contractEndDate || "" },
   { k: "probationEndDate", l: "수습 종료일", cls: "sub", v: (e) => esc(fmtDate(e.probationEndDate)), s: (e) => e.probationEndDate || "" },
+  // 개인정보(private/personalInfo): 직원마다 문서를 한 번씩 읽어 온다 (원장·부원장은 소속 지점 직원만 읽힘). 계좌번호는 목록에 두지 않음
+  ...PERSONAL_FIELDS.filter((f) => f.key !== "bankAccount").map((f) => ({ k: "pi." + f.key, l: f.label, pi: true, cls: "sub",
+    v: (e) => { const p = piCache.get(e.id); return p === undefined ? `<span class="sub">…</span>` : esc((f.type === "date" ? fmtDate(p[f.key]) : p[f.key]) || "—"); },
+    s: (e) => piCache.get(e.id)?.[f.key] || "" })),
 ];
+// 개인정보 열을 켰을 때만 읽는다 (한 번 읽은 것은 새로고침 전까지 다시 읽지 않음)
+const piCache = new Map(); let piBusy = false;
+const canPiCols = () => canManage() || canEmpEdit();
+async function loadPi(list) {
+  const need = list.filter((e) => !piCache.has(e.id));
+  if (!need.length || piBusy) return;
+  piBusy = true; let n = 0;
+  for (let k = 0; k < need.length; k += 8) {
+    await Promise.all(need.slice(k, k + 8).map(async (e) => {
+      try { const d = await getDoc(doc(db, "employees", e.id, "private", "personalInfo")); piCache.set(e.id, d.exists() ? d.data() : {}); }
+      catch { piCache.set(e.id, {}); }
+      n++;
+    }));
+    if ($("empCount")) $("empCount").textContent = `${lastList.length}명 · 개인정보 ${n}/${need.length}`;
+  }
+  piBusy = false; renderEmployees(true);
+}
 const PAGE_SIZE = 50;
 const lv = { sort: { k: "", dir: 1 }, page: 1, sel: new Set(), cols: null };
 function listCols() {
@@ -392,7 +414,7 @@ function listCols() {
     let saved = null; try { saved = JSON.parse(localStorage.getItem("jarada.listCols") || "null"); } catch {}
     lv.cols = new Set(LIST_COLS.filter((c) => c.fixed || (saved ? saved.includes(c.k) : c.on)).map((c) => c.k));
   }
-  return LIST_COLS.filter((c) => lv.cols.has(c.k));
+  return LIST_COLS.filter((c) => lv.cols.has(c.k) && (!c.pi || canPiCols()));
 }
 function renderEmployees(keepPage) {
   const fo = $("fltOrg");
@@ -415,6 +437,7 @@ function renderEmployees(keepPage) {
   const cols = listCols(), bulk = isHR() && can("empWrite");
   $("btnAddEmp").classList.toggle("hidden", !can("empWrite")); $("btnBulk").classList.toggle("hidden", !can("empWrite"));
   $("empCount").textContent = `${list.length}명`;
+  if (cols.some((c) => c.pi) && list.some((e) => !piCache.has(e.id))) loadPi(list);
   $("tblEmp").innerHTML = list.length
     ? `<thead><tr>${bulk ? `<th style="width:34px"><input type="checkbox" id="selAll" title="이 쪽 전체 선택" ${view.length && view.every((e) => lv.sel.has(e.id)) ? "checked" : ""}></th>` : ""}${cols.map((c) =>
         `<th class="sortable" data-sort="${c.k}">${c.l}${lv.sort.k === c.k ? (lv.sort.dir > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr></thead><tbody>` +
@@ -471,18 +494,44 @@ async function bulkChange(op, desc) {
   lv.sel.clear(); await loadEmployees(); renderEmployees(true);
 }
 $("btnListCols").onclick = () => {
-  $("colList").innerHTML = LIST_COLS.map((c) => `<label class="chk"><input type="checkbox" value="${c.k}" ${lv.cols.has(c.k) ? "checked" : ""} ${c.fixed ? "disabled" : ""}> ${c.l}</label>`).join("");
+  const box = (c) => `<label class="chk"><input type="checkbox" value="${c.k}" ${lv.cols.has(c.k) ? "checked" : ""} ${c.fixed ? "disabled" : ""}> ${c.l}</label>`;
+  $("colList").innerHTML = LIST_COLS.filter((c) => !c.pi).map(box).join("")
+    + (canPiCols() ? `<div class="sub" style="width:100%;margin-top:10px">개인정보 <span style="font-weight:400">— 켜면 직원마다 한 번씩 읽어 와요 (내보내기에도 들어가요)</span></div>` + LIST_COLS.filter((c) => c.pi).map(box).join("") : "");
   $("dlgCols").showModal();
 };
 $("btnColsDone").onclick = () => {
-  lv.cols = new Set(LIST_COLS.filter((c) => c.fixed || $("colList").querySelector(`input[value="${c.k}"]`).checked).map((c) => c.k));
+  lv.cols = new Set(LIST_COLS.filter((c) => c.fixed || $("colList").querySelector(`input[value="${c.k}"]`)?.checked || (c.pi && !canPiCols() && lv.cols.has(c.k))).map((c) => c.k));
   try { localStorage.setItem("jarada.listCols", JSON.stringify([...lv.cols])); } catch {}
   $("dlgCols").close(); renderEmployees(true);
 };
 ["fltQ", "fltOrg", "fltStatus"].forEach((id) => $(id).addEventListener("input", () => renderEmployees()));
 
 $("btnAddEmp").onclick   = () => openEmp(null);
-$("btnExportList").onclick = () => exportEmployees(lastList);
+$("btnExportList").onclick = () => exportList();
+// 내보내기: 지금 목록(검색·필터 그대로)을 ‘표시 항목’ 순서대로 엑셀(.xlsx)로. 엑셀 도구를 못 불러오면 CSV로
+async function exportList() {
+  const list = lastList; if (!list.length) return toast("내보낼 직원이 없습니다.", true);
+  const cols = listCols();
+  if (cols.some((c) => c.pi)) {
+    toast("개인정보를 읽는 중입니다…");
+    while (piBusy) await new Promise((r) => setTimeout(r, 200));
+    await loadPi(list);
+  }
+  const val = (c, e) => { const v = c.k === "orgs" ? orgNames(e.orgIds) : c.k === "level" ? (LEVELS[e.level] || e.level || "") : c.k === "status" ? (STATUS[e.status] || e.status || "") : c.s(e); return v ?? ""; };
+  const aoa = [cols.map((c) => c.l), ...list.map((e) => cols.map((c) => val(c, e)))];
+  const name = `자라다_직원_${todayStr().replaceAll("-", "")}`;
+  try {
+    const X = await loadSheetJs(), ws = X.utils.aoa_to_sheet(aoa), wb = X.utils.book_new();
+    ws["!cols"] = cols.map((c) => ({ wch: c.k === "pi.address" ? 40 : c.k === "email" ? 26 : 14 }));
+    X.utils.book_append_sheet(wb, ws, "직원"); X.writeFile(wb, name + ".xlsx");
+  } catch (e) {
+    console.warn(e);
+    const cell = (v) => { v = String(v ?? ""); return /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
+    downloadText(name + ".csv", "\ufeff" + aoa.map((r) => r.map(cell).join(",")).join("\r\n"));
+  }
+  audit("export", { detail: `직원 목록 ${list.length}명 · ${cols.map((c) => c.l).join(", ")}` });
+  toast(`${list.length}명을 내보냈습니다`);
+}
 $("btnEmpCancel").onclick = () => $("dlgEmp").close();
 $("formEmp").addEventListener("input", () => { $("empErr").textContent = ""; });
 
@@ -680,7 +729,7 @@ const BULK_COLS = [
   { key: "guardianPhone",    label: "보호자 연락처",  alias: ["보호자연락처", "보호자전화", "보호자전번"], pi: true },
   { key: "eduStartDate",     label: "교육시작일",     alias: ["교육시작일", "교육시작"], pi: true, date: true },
   { key: "workStartDate",    label: "근로시작일",     alias: ["근로시작일", "근로시작"], pi: true, date: true },
-  { key: "insuranceRegDate", label: "4대보험 등록일", alias: ["4대보험등록일", "4대보험", "보험등록일"], pi: true, date: true },
+  { key: "insuranceRegDate", label: "4대보험 적용일", alias: ["4대보험적용일", "4대보험등록일", "4대보험", "보험등록일", "보험적용일"], pi: true, date: true },
   { key: "resignDate",       label: "퇴사일",         alias: ["퇴사일", "퇴직일"], pi: true, date: true },
   // 급여 정보(private/compensation) — 최고관리자만 입력 가능
   { key: "baseSalary",    label: "기본급", alias: ["기본급"], comp: true, num: true },
@@ -739,7 +788,7 @@ function normDate(s) {
 
 // 붙여넣은 텍스트 → 검증된 행 목록. 반환: { rows, fatal }
 function parseBulk(text) {
-  let ignoredDates = 0;   // 날짜 열(교육시작일·근로시작일·4대보험 등록일·퇴사일)은 최고관리자만 저장 — 다른 등급이 올린 날짜 값은 제외하고 센다
+  let ignoredDates = 0;   // 날짜 열(교육시작일·근로시작일·4대보험 적용일·퇴사일)은 최고관리자만 저장 — 다른 등급이 올린 날짜 값은 제외하고 센다
   if (!text.trim()) return { rows: [], fatal: "" };
   const table = parseDelimited(text);
   if (!table.length) return { rows: [], fatal: "" };
@@ -869,13 +918,13 @@ function parseBulk(text) {
     }
     // 생년월일 칸이 비어 있으면 주민번호로 채운다 (뒷자리가 있으면 정확, 없으면 나이로 추정)
     const rrnBirth = rrn.front ? birthFromRrn(rrn.front, rrn.back[0] || "") : "";
-    if (!d.birthDate && rrnBirth) d.birthDate = rrnBirth;
+    if (rrnBirth) d.birthDate = rrnBirth;   // 생년월일은 주민등록번호가 있으면 그것을 따른다
     // 기존 직원 수정: 비워 둔 칸은 건드리지 않고, 채운 칸만 덮어쓴다
     const ex = upsert && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email) ? (byNameEx || existing.get(d.email)) : null;
     if (ex) {
       const patch = {};
       for (const k of ["name", "position", "phone", "joinedAt", "birthDate", "probationEndDate", "contractEndDate", "corp"]) if (get(k)) patch[k] = d[k];
-      if (!get("birthDate") && !ex.birthDate && rrnBirth) patch.birthDate = rrnBirth;
+      if (rrnBirth && rrnBirth !== ex.birthDate) patch.birthDate = rrnBirth;
       if (lvRaw) patch.level = d.level;
       if (stRaw) patch.status = d.status;
       if (names.length) { patch.orgIds = d.orgIds; patch.orgId = d.orgId; }
@@ -896,7 +945,7 @@ function renderBulk() {
   $("bulkSummary").innerHTML = rows.length
     ? `총 ${rows.length}행 · <span class="ok">등록 가능 ${okRows.filter((r) => !r.update).length}명</span>` + (okRows.some((r) => r.update) ? ` · <span class="ok">기존 직원 수정 ${okRows.filter((r) => r.update).length}명</span>` : "") + (bad ? ` · <span class="bad">오류 ${bad}행 (건너뜀)</span>` : "")
     : "";
-  if (rows.length && ignoredDates) $("bulkSummary").innerHTML += ` · <span class="bad">날짜 ${ignoredDates}칸(교육시작일·근로시작일·4대보험 등록일·퇴사일)은 최고관리자만 저장해서 제외됩니다</span>`;
+  if (rows.length && ignoredDates) $("bulkSummary").innerHTML += ` · <span class="bad">날짜 ${ignoredDates}칸(교육시작일·근로시작일·4대보험 적용일·퇴사일)은 최고관리자만 저장해서 제외됩니다</span>`;
   $("bulkPreviewWrap").classList.toggle("hidden", !rows.length);
   $("bulkPreview").innerHTML = rows.length
     ? `<thead><tr><th>행</th><th>이름</th><th>이메일</th><th>소속 지점</th><th>직책</th><th>권한</th><th>상태</th><th>입사일</th><th>개인정보</th><th>급여</th><th>주민번호</th><th>결과</th></tr></thead><tbody>` +

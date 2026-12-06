@@ -7,7 +7,7 @@ export const PERSONAL_FIELDS = [
   { key: "guardianPhone",    label: "보호자 연락처" },
   { key: "eduStartDate",     label: "교육시작일", type: "date" },
   { key: "workStartDate",    label: "근로시작일", type: "date" },
-  { key: "insuranceRegDate", label: "4대보험 등록일", type: "date" },
+  { key: "insuranceRegDate", label: "4대보험 적용일", type: "date" },
   { key: "resignDate",       label: "퇴사일", type: "date" },
 ];
 // 서류: 공개서류는 지점 관리자도 열람, 비공개서류는 대표만 열람 (storage.rules 와 같이 바꿀 것)

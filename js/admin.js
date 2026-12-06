@@ -43,11 +43,11 @@ export async function renderAdmin() {
   ({ signs: renderSignBatches, slips: renderDistribute, perms: renderPerms, labor: renderLabor, status: renderStatus, export: renderExport, audit: renderAudit, settings: renderSettings, docdefs: renderDocDefaults, trash: renderTrash })[adm.tab]?.(body);
 }
 
-// ---------- 생년월일 채우기: 주민번호가 등록돼 있는데 생년월일이 비어 있는 직원 ----------
+// ---------- 생년월일 맞추기: 주민번호가 등록된 직원의 생년월일을 주민번호 기준으로 (비어 있거나 다르면) ----------
 function renderBirthFill(el) {
-  const targets = state.employees.filter((e) => e.status !== "resigned" && !e.birthDate);
-  el.innerHTML = `<div class="card"><h2>생년월일 채우기</h2>
-    <p>생년월일이 비어 있는 직원이 <b>${targets.length}명</b> 있습니다. 등록된 <b>주민등록번호</b>로 생년월일을 계산해 채웁니다 (달력의 생일 표시에 쓰입니다). 뒷자리를 볼 수 있으면 정확히, 앞자리만 있으면 나이(14~85세)로 추정하며 추정은 결과에 표시합니다.</p>
+  const targets = state.employees.filter((e) => e.status !== "resigned");
+  el.innerHTML = `<div class="card"><h2>생년월일 맞추기 (주민등록번호 기준)</h2>
+    <p>재직·휴직 직원 <b>${targets.length}명</b>의 주민등록번호로 생년월일을 계산해, 비어 있거나 다른 사람만 고칩니다 (달력의 생일 표시에 쓰입니다). 뒷자리를 볼 수 있으면 정확히, 앞자리만 있으면 나이(14~85세)로 추정하며 추정은 결과에 표시합니다.</p>
     ${can("empWrite") ? `<button class="btn btn-secondary" id="btnBfPlan" ${targets.length ? "" : "disabled"}>계산하기</button> <span class="sub" id="bfProg"></span>` : `<p class="sub">직원 정보를 수정할 권한이 없어 계산만 볼 수 없습니다.</p>`}<div id="bfOut"></div></div>`;
   $("btnBfPlan")?.addEventListener("click", async () => {
     $("btnBfPlan").disabled = true; const rows = []; let i = 0;
@@ -56,17 +56,18 @@ function renderBirthFill(el) {
       let front = "", back = "";
       try { const d = await getDoc(doc(db, "employees", e.id, "private", "residentFront")); if (d.exists()) front = d.data().value || ""; } catch {}
       if (front && seeBack) { try { const d = await getDoc(doc(db, "employees", e.id, "private", "residentBack")); if (d.exists()) back = String(d.data().value || "")[0] || ""; } catch {} }
-      rows.push({ e, front, exact: !!back, birth: front ? birthFromRrn(front, back) : "" });
+      const birth = front ? birthFromRrn(front, back) : "";
+      rows.push({ e, front, exact: !!back, birth: birth && birth !== e.birthDate ? birth : "", same: !!birth && birth === e.birthDate });
       $("bfProg").textContent = `${++i} / ${targets.length}`;
     }));
     rows.sort((a, b) => a.e.name.localeCompare(b.e.name, "ko"));
-    const ok = rows.filter((r) => r.birth), noFront = rows.filter((r) => !r.front).length, unknown = rows.filter((r) => r.front && !r.birth).length;
-    $("bfOut").innerHTML = `<p style="margin:10px 0">채울 수 있는 직원 <b>${ok.length}명</b> · 주민번호 앞자리 없음 ${noFront}명 · 계산 불가 ${unknown}명</p>${ok.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th><input type="checkbox" id="bfAll" checked></th><th>이름</th><th>생년월일</th><th>근거</th></tr></thead><tbody>${ok.map((r, n) => `<tr><td><input type="checkbox" data-bf="${n}" checked></td><td class="strong">${esc(r.e.name)}</td><td>${esc(r.birth)}</td><td class="sub">${r.exact ? "뒷자리로 확정" : "나이로 추정 — 확인 필요"}</td></tr>`).join("")}</tbody></table></div><div class="row-actions" style="margin-top:10px"><button class="btn btn-primary" id="btnBfApply">선택한 직원에 채우기</button></div>` : ""}`;
+    const ok = rows.filter((r) => r.birth), noFront = rows.filter((r) => !r.front).length, unknown = rows.filter((r) => r.front && !r.birth && !r.same).length, same = rows.filter((r) => r.same).length;
+    $("bfOut").innerHTML = `<p style="margin:10px 0">고칠 직원 <b>${ok.length}명</b> · 이미 맞음 ${same}명 · 주민번호 앞자리 없음 ${noFront}명 · 계산 불가 ${unknown}명</p>${ok.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th><input type="checkbox" id="bfAll" checked></th><th>이름</th><th>지금</th><th>주민번호 기준</th><th>근거</th></tr></thead><tbody>${ok.map((r, n) => `<tr><td><input type="checkbox" data-bf="${n}" checked></td><td class="strong">${esc(r.e.name)}</td><td class="sub">${esc(r.e.birthDate || "—")}</td><td>${esc(r.birth)}</td><td class="sub">${r.exact ? "뒷자리로 확정" : "나이로 추정 — 확인 필요"}</td></tr>`).join("")}</tbody></table></div><div class="row-actions" style="margin-top:10px"><button class="btn btn-primary" id="btnBfApply">선택한 직원 생년월일 바꾸기</button></div>` : ""}`;
     $("btnBfPlan").disabled = false;
     $("bfAll")?.addEventListener("change", () => el.querySelectorAll("[data-bf]").forEach((b) => (b.checked = $("bfAll").checked)));
     $("btnBfApply")?.addEventListener("click", async () => {
       const pick = [...el.querySelectorAll("[data-bf]:checked")].map((b) => ok[Number(b.dataset.bf)]);
-      if (!pick.length || !confirm(`${pick.length}명의 생년월일을 채웁니다. 계속할까요?`)) return;
+      if (!pick.length || !confirm(`${pick.length}명의 생년월일을 주민등록번호 기준으로 바꿉니다. 계속할까요?`)) return;
       let done = 0, fail = 0;
       for (const r of pick) { try { await updateDoc(doc(db, "employees", r.e.id), { birthDate: r.birth, updatedAt: serverTimestamp() }); r.e.birthDate = r.birth; done++; } catch (e) { console.warn(e.code || e); fail++; } }
       audit("birth_fill", { detail: `${done}명${fail ? ` (실패 ${fail}명)` : ""}` }); toast(`${done}명의 생년월일을 채웠습니다${fail ? `, ${fail}명 실패` : ""}`, !!fail); renderBirthFill(el);
