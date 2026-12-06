@@ -204,6 +204,16 @@ const emp = (o) => ({ name: "직원", email: "x@jarada.kr", orgId: "banpo", orgI
   await t("admin meta read/write", true, () => adm.doc("meta/counters").set({ employee: 20 }, { merge: true }));
   await t("staff meta denied", false, () => stf.doc("meta/counters").get());
   // ---- v0.1 컬렉션 유지 확인
+  // 급여 계산 (월별) — 최고관리자만 (기본 권한)
+  const PM = { ym: "2026-11", rows: { E1: { name: "홍길동", base: 2000000 } }, updatedAt: TS(), updatedBy: "a@b.c" };
+  await t("payrollMonths super write", true, () => sup.doc("payrollMonths/2026-11").set(PM));
+  await t("payrollMonths super merge", true, () => sup.doc("payrollMonths/2026-11").set({ ym: "2026-11", rows: { E2: { name: "김" } }, updatedAt: TS(), updatedBy: "" }, { merge: true }));
+  await t("payrollMonths super read", true, () => sup.doc("payrollMonths/2026-11").get());
+  await t("payrollMonths bad id", false, () => sup.doc("payrollMonths/2026-1").set({ ...PM, ym: "2026-1" }));
+  await t("payrollMonths extra field", false, () => sup.doc("payrollMonths/2026-12").set({ ...PM, ym: "2026-12", x: 1 }));
+  await t("payrollMonths hr read denied (default)", false, () => hr.doc("payrollMonths/2026-11").get());
+  await t("payrollMonths staff read denied", false, () => stf.doc("payrollMonths/2026-11").get());
+  await t("payrollMonths adm write denied", false, () => adm.doc("payrollMonths/2026-10").set({ ...PM, ym: "2026-10" }));
   await t("v0.1 auditLogs create ok", true, () => stf.doc("auditLogs/a1").set({ actorUid: "u_staff", at: TS(), action: "x" }));
   await t("v0.1 auditLogs actor mismatch", false, () => stf.doc("auditLogs/a2").set({ actorUid: "someone", at: TS() }));
   await t("v0.1 auditLogs update denied", false, () => hr.doc("auditLogs/a1").update({ action: "y" }));

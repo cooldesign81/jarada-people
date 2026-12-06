@@ -752,6 +752,18 @@ service cloud.firestore {
 
     // ---------- 감사로그 ----------
     // 생성만 가능. 수정·삭제는 누구도 할 수 없다.
+    // ---------- 급여 계산 (월별 문서 하나, rows.{사번}) — ‘급여 정보’ 권한자만 ----------
+    match /payrollMonths/{ym} {
+      allow read: if capAll('comp', []);
+      allow create, update: if capAll('comp', [])
+                            && ym.matches('^[0-9]{4}-[0-9]{2}$')
+                            && request.resource.data.keys().hasOnly(['ym', 'rows', 'updatedAt', 'updatedBy'])
+                            && request.resource.data.ym == ym
+                            && request.resource.data.rows is map
+                            && request.resource.data.updatedAt == request.time;
+      allow delete: if isSuper();
+    }
+
     match /auditLogs/{logId} {
       allow read: if capAll('audit', ['hr']);
       allow create: if signedIn()

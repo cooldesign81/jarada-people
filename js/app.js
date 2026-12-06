@@ -24,6 +24,7 @@ import { initPayslips, loadMyPayslips, renderMyPayslips, unseenSlips } from "./p
 import { initNotices, loadNotices, renderNotices, unreadCount } from "./notices.js";
 import { addAssignments, diffEmployee } from "./records.js";
 import { initCalendar, renderCalendar } from "./calendar.js";
+import { renderPayrun } from "./payrun.js";
 import { setDocDefaults } from "./contract-docs.js";
 
 const NAV = [
@@ -32,13 +33,14 @@ const NAV = [
   { id: "calendar",  label: "달력",     view: "Calendar",  levels: Object.keys(LEVELS) },
   { id: "leaves",    label: "휴가",     view: "Leaves",    levels: Object.keys(LEVELS) },
   { id: "payslips",  label: "내 급여", view: "Payslips",  levels: Object.keys(LEVELS) },
+  { id: "payrun",    label: "급여 계산", view: "Payrun",   levels: [] },   // ‘급여 정보’ 권한자만 (기본: 최고관리자)
   { id: "employees", label: "직원",     view: "Employees", levels: ["super", "hr", "admin", "principal"] },
   { id: "admin",     label: "관리",     view: "Admin",     levels: ["super", "hr", "admin", "principal"] },
   { id: "orgs",      label: "조직",     view: "Orgs",      levels: Object.keys(LEVELS) },
   { id: "me",        label: "내 정보",  view: "Me",        levels: Object.keys(LEVELS) },
   { id: "docs",      label: "내 서류",  view: "Docs",      levels: Object.keys(LEVELS) },
 ];
-const VIEWS = ["Login", "Loading", "NoRole", "Dash", "Calendar", "Leaves", "Notices", "Payslips", "Employees", "Orgs", "Admin", "Me", "Docs", "Detail"];
+const VIEWS = ["Login", "Loading", "NoRole", "Dash", "Calendar", "Leaves", "Notices", "Payslips", "Payrun", "Employees", "Orgs", "Admin", "Me", "Docs", "Detail"];
 function showView(name) {
   VIEWS.forEach((v) => $("view" + v).classList.toggle("hidden", v !== name));
 }
@@ -239,7 +241,7 @@ async function loadEmployees() {
 }
 
 // ---------- 내비게이션 ----------
-function allowedNav() { return NAV.filter((n) => n.levels.includes(state.role.level) || (n.id === "employees" && canEmpList())); }   // 실장·팀장은 직원 등록·수정 또는 인사 평가 파일 권한을 받았을 때만 직원 목록을 본다
+function allowedNav() { return NAV.filter((n) => n.levels.includes(state.role.level) || (n.id === "employees" && canEmpList()) || (n.id === "payrun" && can("comp"))); }   // 실장·팀장은 직원 등록·수정 또는 인사 평가 파일 권한을 받았을 때만 직원 목록을 본다
 
 function buildNav() {
   const nav = $("nav");
@@ -305,7 +307,7 @@ function route() {
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.view === nav.id));
   if (nav.id !== "docs") lockDocs();   // ‘내 서류’는 들어올 때마다 비밀번호 확인
   showView(nav.view);
-  ({ dash: renderDash, calendar: renderCalendar, leaves: renderLeaves, notices: renderNotices, payslips: renderMyPayslips, employees: () => renderEmployees(), orgs: renderOrgs, admin: renderAdmin, me: renderMe, docs: renderDocs })[nav.id]();
+  ({ dash: renderDash, calendar: renderCalendar, leaves: renderLeaves, notices: renderNotices, payslips: renderMyPayslips, payrun: renderPayrun, employees: () => renderEmployees(), orgs: renderOrgs, admin: renderAdmin, me: renderMe, docs: renderDocs })[nav.id]();
   updateBadges();
 }
 window.addEventListener("hashchange", route);
