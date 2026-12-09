@@ -167,7 +167,7 @@ export async function renderMyDocs(empId) {
     <div class="notice" style="margin-bottom:16px">올린 서류는 담당 관리자(비공개서류는 최고관리자)만 열람할 수 있습니다. 파일은 30MB 이하로 올려 주세요.</div>${docsHtml()}`;
   mountMySignatures($("mySign"), { empId, emp });
   if (can("evalFiles")) bindEval();
-  if (can("secDocs")) bindEtc();
+  if (etcOn()) bindEtc();
   drawFiles();
   await loadFiles(token);
 }
@@ -245,7 +245,7 @@ function draw() {
     countPendingSign(eid).then((n) => { const box = $("dSignNotice"); if (n && box && cur.id === eid) box.innerHTML = `<div class="notice" style="margin-bottom:16px">✍️ 서명할 계약서·동의서가 <b>${n}건</b> 있습니다. <a href="#docs"><b>내 서류</b></a>에서 내용을 확인하고 서명해 주세요.</div>`; });
   }
   if (can("comp")) { bindComp(); mountEmployeeSlips($("dSlips"), cur.emp); $("detailRoot").querySelector("[data-goslips]")?.addEventListener("click", () => { try { sessionStorage.setItem("jarada.adminTab", "slips"); } catch {} }); }
-  if (docsInDetail()) { if (can("evalFiles")) bindEval(); if (can("secDocs")) bindEtc(); drawFiles(); }
+  if (docsInDetail()) { if (can("evalFiles")) bindEval(); if (etcOn()) bindEtc(); drawFiles(); }
   if (!state.selfMode && $("dRecords")) {
     const tk = cur.token;
     mountRecords($("dRecords"), e).then(() => { if (tk === cur.token && $("cHist")) $("cHist").innerHTML = compHistoryHtml(); });
@@ -257,8 +257,8 @@ function docsHtml() {
   return `<div class="card"><h3 class="sec-title">공개서류 (이력서·포트폴리오·범죄기록조회서·졸업증명서)</h3><div id="dPub"></div></div>
     <div class="card"><h3 class="sec-title">비공개서류 (주민등록등본·통장사본·사업자등록확인서·고용보험 관련서류)</h3><div id="dSec"></div></div>
     ${can("evalFiles") ? evalCardHtml() : ""}
-    ${can("secDocs") ? `
-    <div class="card"><h3 class="sec-title">기타</h3><div id="dEtc"></div>
+    ${etcOn() ? `
+    <div class="card"><h3 class="sec-title">기타 <span class="sub" style="font-weight:400">자격증·경력증명서 등 위에 없는 서류</span></h3><div id="dEtc"></div>
       <button class="btn btn-secondary" id="dBtnEtc" style="margin-top:8px">+ 항목 추가</button></div>` : ""}`;
 }
 // 인사 평가 파일 카드 (‘인사 평가 파일’ 권한이 있는 사람만 — 비공개서류 권한과 따로 설정한다)
@@ -590,20 +590,23 @@ async function putFile(folder, key, file, custom = {}) {
   return name;
 }
 
+// 서류 칸: 여러 개 올릴 수 있다 (졸업증명서 여러 장 등). 처음엔 끌어다 놓는 칸, 하나라도 있으면 목록 + ‘+ 추가’ 버튼
 function slotHtml(item) {
   const key = item.key, view = canViewKey(key), up = canUploadKey(key);
   const mine = (cur.files[folderOf(key)] || []).filter((f) => f.key === key);
-  const latest = mine[0];
-  let status;
+  const n = view ? mine.length : (cur.flags.uploadedN?.[key] || (cur.flags.uploaded?.[key] ? 1 : 0));
+  let status = "", list = "";
   if (view) {
-    status = latest
-      ? `<span class="file-status">✔ ${esc(latest.orig)}</span> <button class="btn btn-secondary btn-sm" data-dl="${esc(latest.path)}" data-name="${esc(latest.orig)}">다운로드</button> <button class="btn btn-danger btn-sm" data-del-key="${key}">삭제</button>`
-      : (cur.filesLoaded ? `<span class="file-status empty">미업로드</span>` : `<span class="file-status empty">불러오는 중…</span>`);
+    if (!mine.length) status = cur.filesLoaded ? `<span class="file-status empty">미업로드</span>` : `<span class="file-status empty">불러오는 중…</span>`;
+    else list = mine.map((f) => `<div class="file-line"><span class="file-status">✔ ${esc(f.orig)}</span>
+        <span class="file-acts"><button class="btn btn-secondary btn-sm" data-dl="${esc(f.path)}" data-name="${esc(f.orig)}">다운로드</button>
+        <button class="btn btn-danger btn-sm" data-del-file="${esc(f.path)}" data-del-name="${esc(f.orig)}">삭제</button></span></div>`).join("");
   } else {
-    status = cur.flags.uploaded?.[key] ? `<span class="file-status">✔ 이미 등록됨 (열람은 ${PUB_KEYS.includes(key) ? "담당 관리자" : "최고관리자"}만 가능)</span>` : `<span class="file-status empty">미등록</span>`;
+    status = n ? `<span class="file-status">✔ ${n > 1 ? `${n}개 ` : ""}등록됨 (열람은 ${PUB_KEYS.includes(key) ? "담당 관리자" : "최고관리자"}만 가능)</span>` : `<span class="file-status empty">미등록</span>`;
   }
-  return `<div class="file-slot" data-slot="${key}"><div class="label-row"><div class="label">${item.label}</div><div>${status}</div></div>
-    ${up ? `<div class="dropzone" data-zone="${key}"><div class="dz-title">📎 파일을 끌어다 놓거나 클릭해서 선택</div><input type="file" data-up="${key}" hidden></div>` : ""}</div>`;
+  const zone = `<div class="dropzone${n ? " hidden" : ""}" data-zone="${key}"><div class="dz-title">📎 파일을 끌어다 놓거나 클릭해서 선택</div><div class="sub">(여러 개 선택 가능)</div><input type="file" data-up="${key}" multiple hidden></div>`;
+  return `<div class="file-slot" data-slot="${key}"><div class="label-row"><div class="label">${item.label}</div><div>${status}</div></div>${list}
+    ${up ? `${n ? `<button class="btn btn-secondary btn-sm slot-add" data-add="${key}" type="button">+ 추가로 올리기</button>` : ""}${zone}` : ""}</div>`;
 }
 
 function drawFiles() {
@@ -616,44 +619,51 @@ function drawFiles() {
     const zone = slot.querySelector(".dropzone"), input = slot.querySelector("input[type=file]");
     if (zone) {
       zone.addEventListener("click", (e) => { if (e.target !== input) input.click(); });
-      input.addEventListener("change", () => { if (input.files[0]) uploadFixed(item, input.files[0]); input.value = ""; });
-      dropzone(zone, (fs) => uploadFixed(item, fs[0]));
+      input.addEventListener("change", () => { if (input.files.length) uploadFixed(item, [...input.files]); input.value = ""; });
+      dropzone(zone, (fs) => uploadFixed(item, fs));
+      slot.querySelector("[data-add]")?.addEventListener("click", () => input.click());
     }
-    slot.querySelector("[data-dl]")?.addEventListener("click", (e) => download(e.currentTarget.dataset.dl, e.currentTarget.dataset.name));
-    slot.querySelector("[data-del-key]")?.addEventListener("click", () => deleteFixed(item));
+    slot.querySelectorAll("[data-dl]").forEach((b) => b.addEventListener("click", () => download(b.dataset.dl, b.dataset.name)));
+    slot.querySelectorAll("[data-del-file]").forEach((b) => b.addEventListener("click", () => deleteFixed(item, b.dataset.delFile, b.dataset.delName)));
   }
   }
   if (can("evalFiles")) drawEval();
-  if (can("secDocs")) drawEtc();
+  if (etcOn()) drawEtc();
 }
 
-async function uploadFixed(item, file) {
-  if (!file) return;
-  toast(`${item.label} 업로드 중…`);
+// 올리면 더해진다 (예전 파일을 지우지 않음). 바꾸려면 예전 파일을 삭제
+async function uploadFixed(item, files) {
+  files = (Array.isArray(files) ? files : [files]).filter(Boolean);
+  if (!files.length) return;
+  toast(`${item.label} ${files.length > 1 ? files.length + "개 " : ""}업로드 중…`);
+  const folder = folderOf(item.key);
+  let done = 0;
   try {
-    const folder = folderOf(item.key);
-    const old = canViewKey(item.key) ? cur.files[folder].filter((f) => f.key === item.key) : [];
-    await putFile(folder, item.key, file, { originalName: file.name });
-    await setDoc(doc(db, ...priv("flags")), { uploaded: { [item.key]: true } }, { merge: true });
-    cur.flags.uploaded = { ...(cur.flags.uploaded || {}), [item.key]: true };
-    for (const f of old) { try { await deleteObject(ref(storage, f.path)); } catch {} }   // 이전 버전 정리
+    for (const f of files) { await putFile(folder, item.key, f, { originalName: f.name }); done++; }
+  } catch (e) { console.error(e); toast(`업로드 실패${done ? ` (${done}개는 올라감)` : ""}: ` + errMsg(e), true); }
+  if (!done) return;
+  try {
     if (canViewKey(item.key)) cur.files[folder] = await listFolder(folder);
-    drawFiles();
-    audit("file_upload", { targetEmployeeId: cur.id, detail: item.label });
-    toast(`${item.label} 업로드 완료`);
-  } catch (e) { console.error(e); toast("업로드 실패: " + errMsg(e), true); }
+    const n = canViewKey(item.key) ? cur.files[folder].filter((f) => f.key === item.key).length : (cur.flags.uploadedN?.[item.key] || (cur.flags.uploaded?.[item.key] ? 1 : 0)) + done;
+    await setDoc(doc(db, ...priv("flags")), { uploaded: { [item.key]: true }, uploadedN: { [item.key]: n } }, { merge: true });
+    cur.flags.uploaded = { ...(cur.flags.uploaded || {}), [item.key]: true }; cur.flags.uploadedN = { ...(cur.flags.uploadedN || {}), [item.key]: n };
+  } catch (e) { console.warn("등록 표시 실패", e.code || e); }
+  drawFiles();
+  audit("file_upload", { targetEmployeeId: cur.id, detail: `${item.label}${done > 1 ? ` ${done}개` : ""}` });
+  if (done === files.length) toast(`${item.label} 업로드 완료`);
 }
 
-async function deleteFixed(item) {
-  if (!confirm(`"${item.label}" 파일을 삭제할까요?\n되돌릴 수 없습니다.`)) return;
+async function deleteFixed(item, path, name) {
+  if (!confirm(`${item.label} "${name}" 파일을 삭제할까요?\n되돌릴 수 없습니다.`)) return;
   try {
     const folder = folderOf(item.key);
-    for (const f of cur.files[folder].filter((x) => x.key === item.key)) await deleteObject(ref(storage, f.path));
-    await setDoc(doc(db, ...priv("flags")), { uploaded: { [item.key]: false } }, { merge: true });
-    cur.flags.uploaded = { ...(cur.flags.uploaded || {}), [item.key]: false };
+    await deleteObject(ref(storage, path));
     cur.files[folder] = await listFolder(folder);
+    const n = cur.files[folder].filter((x) => x.key === item.key).length;
+    await setDoc(doc(db, ...priv("flags")), { uploaded: { [item.key]: n > 0 }, uploadedN: { [item.key]: n } }, { merge: true });
+    cur.flags.uploaded = { ...(cur.flags.uploaded || {}), [item.key]: n > 0 }; cur.flags.uploadedN = { ...(cur.flags.uploadedN || {}), [item.key]: n };
     drawFiles(); toast("삭제했습니다");
-    audit("file_delete", { targetEmployeeId: cur.id, detail: item.label });
+    audit("file_delete", { targetEmployeeId: cur.id, detail: `${item.label} ${name}` });
   } catch (e) { console.error(e); toast(errMsg(e), true); }
 }
 
@@ -699,10 +709,18 @@ function bindEval() {
 }
 function bindEtc() { $("dBtnEtc")?.addEventListener("click", addEtcDraft); }
 
-// 기타 (항목명 + 설명 + 파일)
+// 기타 (항목명 + 설명 + 파일): 비공개서류 권한자는 전부 보고 지우고, 직원 본인은 올리기만 (올린 항목 이름만 보임)
+const etcOn = () => can("secDocs") || isOwnPage() || !!state.selfMode;
 function drawEtc() {
   const wrap = $("dEtc"); if (!wrap) return;
   const drafts = [...wrap.querySelectorAll(".etc-draft")];
+  if (!can("secDocs")) {
+    const mineL = cur.flags.etcList || [];
+    wrap.innerHTML = mineL.length ? mineL.map((x) => `<div class="file-slot slim"><div class="label-row"><div><div class="label">${esc(x.label)}</div><div class="sub">${esc(x.orig || "")}${x.at ? ` · ${esc(String(x.at).slice(0, 10))}` : ""}</div></div>
+        <span class="file-status">✔ 등록됨 (열람은 최고관리자만 가능)</span></div></div>`).join("") : `<div class="msg" id="dEtcEmpty">올린 항목이 없습니다. 자격증·경력증명서처럼 위에 없는 서류는 ‘+ 항목 추가’로 올려 주세요.</div>`;
+    drafts.forEach((d) => wrap.appendChild(d));
+    return;
+  }
   const list = cur.files.sec.filter((f) => f.key === "etc");
   const saved = list.length ? list.map((f) => `<div class="file-slot slim"><div class="label-row"><div><div class="label">${esc(f.label || f.orig)}</div>
       ${f.description ? `<div class="sub">${esc(f.description)}</div>` : ""}<div class="sub">${esc(f.orig)}</div></div>
@@ -720,24 +738,30 @@ function addEtcDraft() {
   div.className = "etc-draft";
   div.innerHTML = `<input class="input" data-f="label" placeholder="항목명 (예: 자격증 사본)" maxlength="60">
     <textarea class="input" data-f="desc" rows="2" placeholder="파일 설명 (선택)" maxlength="200"></textarea>
-    <div class="dropzone"><div class="dz-title">📎 파일을 끌어다 놓거나 클릭해서 선택</div><div class="sub" data-f="picked"></div><input type="file" hidden></div>
+    <div class="dropzone"><div class="dz-title">📎 파일을 끌어다 놓거나 클릭해서 선택 (여러 개 가능)</div><div class="sub" data-f="picked"></div><input type="file" multiple hidden></div>
     <div class="row-actions" style="margin-top:8px"><button class="btn btn-primary" data-f="go" type="button">업로드</button><button class="btn btn-secondary" data-f="cancel" type="button">취소</button></div>`;
   wrap.appendChild(div);
-  let picked = null;
+  let picked = [];
   const zone = div.querySelector(".dropzone"), input = div.querySelector("input[type=file]");
-  const pick = (f) => { picked = f; div.querySelector('[data-f="picked"]').textContent = f ? f.name : ""; };
+  const pick = (fs) => { picked = fs; div.querySelector('[data-f="picked"]').textContent = fs.map((f) => f.name).join(", "); };
   zone.addEventListener("click", (e) => { if (e.target !== input) input.click(); });
-  input.addEventListener("change", () => pick(input.files[0] || null));
-  dropzone(zone, (fs) => pick(fs[0]));
+  input.addEventListener("change", () => pick([...input.files]));
+  dropzone(zone, (fs) => pick(fs));
   div.querySelector('[data-f="cancel"]').addEventListener("click", () => div.remove());
   div.querySelector('[data-f="go"]').addEventListener("click", async () => {
     const label = div.querySelector('[data-f="label"]').value.trim();
     const description = div.querySelector('[data-f="desc"]').value.trim();
-    if (!label || !picked) return toast("항목명과 파일을 모두 입력하세요.", true);
+    if (!label || !picked.length) return toast("항목명과 파일을 모두 입력하세요.", true);
     toast("업로드 중…");
     try {
-      await putFile("sec", "etc", picked, { label, description });
-      cur.files.sec = await listFolder("sec"); div.remove(); drawFiles(); toast("업로드 완료");
+      for (const f of picked) await putFile("sec", "etc", f, { label, description });
+      // 본인은 비공개 폴더를 볼 수 없어서, 올린 항목 이름만 등록 표시에 남긴다
+      const add = picked.map((f) => ({ label, orig: f.name, at: new Date().toISOString() }));
+      const etcList = [...(cur.flags.etcList || []), ...add].slice(-50);
+      try { await setDoc(doc(db, ...priv("flags")), { etcList }, { merge: true }); cur.flags.etcList = etcList; } catch (e) { console.warn("등록 표시 실패", e.code || e); }
+      if (can("secDocs")) cur.files.sec = await listFolder("sec");
+      div.remove(); drawFiles(); toast("업로드 완료");
+      audit("file_upload", { targetEmployeeId: cur.id, detail: `기타 ${label}${picked.length > 1 ? ` ${picked.length}개` : ""}` });
     } catch (e) { console.error(e); toast("업로드 실패: " + errMsg(e), true); }
   });
 }

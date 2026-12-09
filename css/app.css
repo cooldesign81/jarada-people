@@ -248,6 +248,10 @@ dialog.wide{ width:min(920px, calc(100vw - 32px)); }
 .file-slot{ padding:12px 0; border-bottom:1px solid var(--line); }
 .file-slot:last-child{ border-bottom:0; }
 .file-slot.slim{ padding:8px 0; }
+.file-line{ display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:4px 0; }
+.file-line .file-status{ word-break:break-all; }
+.file-acts{ display:flex; gap:6px; flex-shrink:0; }
+.slot-add{ margin-top:6px; }
 .label-row{ display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:8px; }
 .label-row .label{ font-size:14px; font-weight:700; color:var(--ink); text-transform:none; letter-spacing:0; margin:0; }
 .file-status{ font-size:13px; color:var(--ok-ink); }

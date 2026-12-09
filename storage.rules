@@ -112,7 +112,7 @@ service firebase.storage {
       allow create: if small() && (
         (secAllowed() && file.matches('(residentCopy|bankbookCopy|businessRegistration|employmentInsuranceDoc|eval|etc)__[0-9]+__.*'))
         || (evalAllowed(empId) && file.matches('eval__[0-9]+__.*'))
-        || (isSelf(empId) && file.matches('(residentCopy|bankbookCopy|businessRegistration|employmentInsuranceDoc)__[0-9]+__.*'))
+        || (isSelf(empId) && file.matches('(residentCopy|bankbookCopy|businessRegistration|employmentInsuranceDoc|etc)__[0-9]+__.*'))
       );
     }
   }

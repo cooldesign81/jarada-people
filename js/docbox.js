@@ -56,8 +56,8 @@ async function scan(body) {
   box.rows = rows; box.busy = false; renderDocBox(body);
 }
 
-// 칸 하나에 들어가는 파일: 고정 서류는 최신 1개, 기타는 전부
-const cellFiles = (r, c) => { const f = r.files[c.key] || []; return c.multi ? f : f.slice(0, 1); };
+// 칸 하나에 들어가는 파일: 전부
+const cellFiles = (r, c) => r.files[c.key] || [];   // 서류마다 여러 개 올릴 수 있다 (졸업증명서 여러 장 등)
 function visibleRows() {
   const q = box.q.trim().toLowerCase(), req = required(), cs = cols();
   return (box.rows || []).filter(({ e, files }) => {
