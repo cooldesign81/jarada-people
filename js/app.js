@@ -385,8 +385,8 @@ const LIST_COLS = [
   { k: "birthDate", l: "생년월일", cls: "sub", v: (e) => esc(fmtDate(e.birthDate)), s: (e) => e.birthDate || "" },
   { k: "contractEndDate", l: "계약 만료일", cls: "sub", v: (e) => esc(fmtDate(e.contractEndDate)), s: (e) => e.contractEndDate || "" },
   { k: "probationEndDate", l: "수습 종료일", cls: "sub", v: (e) => esc(fmtDate(e.probationEndDate)), s: (e) => e.probationEndDate || "" },
-  // 개인정보(private/personalInfo): 직원마다 문서를 한 번씩 읽어 온다 (원장·부원장은 소속 지점 직원만 읽힘). 계좌번호는 목록에 두지 않음
-  ...PERSONAL_FIELDS.filter((f) => f.key !== "bankAccount").map((f) => ({ k: "pi." + f.key, l: f.label, pi: true, cls: "sub",
+  // 개인정보(private/personalInfo): 직원마다 문서를 한 번씩 읽어 온다 (원장·부원장은 소속 지점 직원만 읽힘). 기본은 꺼져 있고 ‘표시 항목’에서 켠다
+  ...PERSONAL_FIELDS.map((f) => ({ k: "pi." + f.key, l: f.label, pi: true, cls: "sub",
     v: (e) => { const p = piCache.get(e.id); return p === undefined ? `<span class="sub">…</span>` : esc((f.type === "date" ? fmtDate(p[f.key]) : p[f.key]) || "—"); },
     s: (e) => piCache.get(e.id)?.[f.key] || "" })),
 ];
