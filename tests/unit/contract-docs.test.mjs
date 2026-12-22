@@ -63,7 +63,7 @@ const pv = buildDocHtml("labor", L, { autoPrint: false });
 ok("미리보기: 인쇄 창·한 장 맞춤 없이 글자만 줄임", !pv.includes("window.print()") && !pv.includes("__fitScale") && pv.includes(":root{--s:0.8}") && buildDocHtml("pledge", P, { autoPrint: false }).includes(":root{--s:1}"));
 const PNG = "data:image/png;base64,iVBORw0KGgo=";
 const sg = buildDocHtml("labor", { ...L, mealChoice: "meal" }, { autoPrint: false, sign: { img: PNG, at: new Date(2026, 10, 17, 14, 3).getTime(), name: "김효진" } });
-ok("전자서명: 서명 이미지·서명 시각·서명자 표시", sg.includes(`<img src="${PNG}" alt="서명">`) && sg.includes("전자서명 완료 · 2026.11.17 14:03 · 김효진") && !sg.includes("(서명 또는 인)"));
+ok("전자서명: 서명 이미지·서명자 표시, 서명 시각은 출력 안 함", sg.includes(`<img src="${PNG}" alt="서명">`) && sg.includes("전자서명 완료 · 김효진") && !sg.includes("2026.11.17 14:03") && !sg.includes("(서명 또는 인)"));
 ok("서명 전에는 테두리 서명란(서명 또는 인) 표시", buildDocHtml("labor", L, { autoPrint: false }).includes('<span class="sigbox">(서명 또는 인)</span>') && buildDocHtml("custom", { ...defaultsFor("custom", { emp, today: "2026-11-17" }), title: "t", body: "b" }, { autoPrint: false }).includes("sigbox") && !buildDocHtml("labor", L, { autoPrint: false }).includes("전자서명 완료"));
 ok("동의서·서약서도 서명 이미지 반영", buildDocHtml("consent", C, { autoPrint: false, sign: { img: PNG, at: 0, name: "김효진" } }).includes(`src="${PNG}"`) && buildDocHtml("pledge", P, { autoPrint: false, sign: { img: PNG, at: 0, name: "x" } }).includes(`src="${PNG}"`));
 ok("서명 때 직원이 답하는 항목", signAnswerFields("labor", { mealOn: true })[0].key === "mealChoice" && signAnswerFields("labor", { mealOn: false }).length === 0 && signAnswerFields("consent")[0].key === "agree" && signAnswerFields("pledge")[0].key === "confirm" && signAnswerFields("pledge")[0].type === "check");

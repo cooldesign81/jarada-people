@@ -206,8 +206,9 @@ const wrap = (title, body, { autoPrint = true, fit = false, scale = 1 } = {}) =>
 
 // 전자서명 이미지(직원이 온라인에서 서명한 경우) — 없으면 (인) 표시
 const sigSpan = (sg) => `<span class="sigbox">${sg?.img ? `<img src="${esc(sg.img)}" alt="서명">` : "(서명 또는 인)"}</span>`;
+// (서명 시각은 출력에서 뺐음 — 기록에는 signedAt으로 남음)
 const fmtAt = (ms) => { if (!ms) return ""; const d = new Date(ms), z = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}.${z(d.getMonth() + 1)}.${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`; };
-const esig = (sg) => (sg?.img ? `<div class="esig">전자서명 완료 · ${esc(fmtAt(sg.at))} · ${esc(sg.name || "")} (본인 계정으로 로그인하여 서명)${sg.phone ? ` · 문자 인증 ${esc(maskPhone(sg.phone))}` : ""}${sg.hash ? `<br>문서 해시(SHA-256) ${esc(sg.hash.slice(0, 16))}…${esc(sg.hash.slice(-8))}${sg.version ? ` · 문서 버전 ${esc(sg.version)}` : ""}` : ""}</div>` : "");
+const esig = (sg) => (sg?.img ? `<div class="esig">전자서명 완료 · ${esc(sg.name || "")} (본인 계정으로 로그인하여 서명)${sg.phone ? ` · 문자 인증 ${esc(maskPhone(sg.phone))}` : ""}${sg.hash ? `<br>문서 해시(SHA-256) ${esc(sg.hash.slice(0, 16))}…${esc(sg.hash.slice(-8))}${sg.version ? ` · 문서 버전 ${esc(sg.version)}` : ""}` : ""}</div>` : "");
 
 function laborBody(v, sg) {
   const info = COMPANY_INFO[v.company], stamp = info ? STAMP_IMAGES[info.stampKey] : "";
