@@ -206,9 +206,12 @@ const wrap = (title, body, { autoPrint = true, fit = false, scale = 1 } = {}) =>
 
 // 전자서명 이미지(직원이 온라인에서 서명한 경우) — 없으면 (인) 표시
 const sigSpan = (sg) => `<span class="sigbox">${sg?.img ? `<img src="${esc(sg.img)}" alt="서명">` : "(서명 또는 인)"}</span>`;
+// 문서 버전은 날짜("2026.11")라 그대로 찍으면 작성 시기가 드러난다 → 출력에는 같은 버전이면 늘 같은 코드(예: F-7K2Q9M)로 바꿔 찍는다.
+// 기록(docVersion)과 해시 계산은 원래 값 그대로. 코드 ↔ 버전 대조는 verCode(버전)으로
+export const verCode = (v) => { let h = 0x811c9dc5; for (const ch of "jarada-form:" + v) { h ^= ch.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return "F-" + h.toString(36).toUpperCase().padStart(6, "0").slice(-6); };
 // (서명 시각은 출력에서 뺐음 — 기록에는 signedAt으로 남음)
 const fmtAt = (ms) => { if (!ms) return ""; const d = new Date(ms), z = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}.${z(d.getMonth() + 1)}.${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`; };
-const esig = (sg) => (sg?.img ? `<div class="esig">전자서명 완료 · ${esc(sg.name || "")} (본인 계정으로 로그인하여 서명)${sg.phone ? ` · 문자 인증 ${esc(maskPhone(sg.phone))}` : ""}${sg.hash ? `<br>문서 해시(SHA-256) ${esc(sg.hash.slice(0, 16))}…${esc(sg.hash.slice(-8))}${sg.version ? ` · 문서 버전 ${esc(sg.version)}` : ""}` : ""}</div>` : "");
+const esig = (sg) => (sg?.img ? `<div class="esig">전자서명 완료 · ${esc(sg.name || "")} (본인 계정으로 로그인하여 서명)${sg.phone ? ` · 문자 인증 ${esc(maskPhone(sg.phone))}` : ""}${sg.hash ? `<br>문서 해시(SHA-256) ${esc(sg.hash.slice(0, 16))}…${esc(sg.hash.slice(-8))}${sg.version ? ` · 문서 버전 ${esc(verCode(sg.version))}` : ""}` : ""}</div>` : "");
 
 function laborBody(v, sg) {
   const info = COMPANY_INFO[v.company], stamp = info ? STAMP_IMAGES[info.stampKey] : "";

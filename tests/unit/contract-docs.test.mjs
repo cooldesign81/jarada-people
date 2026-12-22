@@ -102,7 +102,7 @@ ok("문서 해시에는 문서 버전이 들어감", h1 !== (await docHashOf(hc,
 ok("서명 해시: 직원이 고른 답이 바뀌면 달라짐", (await signedHashOf({ ...hc, docHash: h1 }, { mealChoice: "meal" })) !== (await signedHashOf({ ...hc, docHash: h1 }, { mealChoice: "lunch" })));
 ok("전화번호: 국제 형식·가리기", toE164("010-1234-5678") === "+821012345678" && toE164("+82 10 1234 5678") === "+821012345678" && toE164("821012345678") === "+821012345678" && toE164("") === "" && maskPhone("+821012345678") === "010-****-5678" && maskPhone("") === "");
 const sigh = buildDocHtml("consent", defaultsFor("consent", { emp, today: "2026-11-17" }), { autoPrint: false, sign: { img: "data:image/png;base64,AA", at: 0, name: "김효진", hash: h1, version: "2026.11", phone: "+821012345678" } });
-ok("서명본 하단: 해시 일부·문서 버전·문자 인증 번호(가림)", sigh.includes(h1.slice(0, 16)) && sigh.includes("문서 버전 2026.11") && sigh.includes("문자 인증 010-****-5678") && !sigh.includes("1012345678"));
+ok("서명본 하단: 해시 일부·문서 버전·문자 인증 번호(가림)", sigh.includes(h1.slice(0, 16)) && sigh.includes("문서 버전 F-") && !sigh.includes("2026.11") && sigh.includes("문자 인증 010-****-5678") && !sigh.includes("1012345678"));
 ok("동의서·서약서 작성일 = 근로 시작일, 자유 서식은 오늘", defaultsFor("consent", { emp, pi, today: "2026-11-19" }).signDate === "2026-03-02" && defaultsFor("security", { emp, pi, today: "2026-11-19" }).signDate === "2026-03-02" && defaultsFor("custom", { emp, today: "2026-11-19" }).signDate === "2026-11-19");
 ok("근로계약서 체결일 기본값 = 계약 시작일", defaultsFor("labor", { emp, pi, today: "2026-11-19" }).signDate === "2026-03-02" && defaultsFor("labor", { emp: { name: "x" }, today: "2026-11-19" }).signDate === "2026-11-19");
 { const sd = defaultsFor("security", { emp, pi, today: "2026-11-19" }), sh = buildDocHtml("security", sd, { autoPrint: false });
@@ -118,4 +118,6 @@ ok("서약서 회사명을 비우면 직원 소속 법인", defaultsFor("securit
 ok("저장 값 정리: 숫자·체크 형식, 정해진 항목만", (() => { const c = cleanDefaults("labor", { probMonths: "4개월", probOn: "on", name: "x" }); return c.probMonths === 4 && c.probOn === true && !("name" in c); })());
 setDocDefaults({});
 ok("기본값 지우면 원래 문구", effectiveDefaults("consent").items === BUILTIN_DEFAULTS.consent.items);
-console.log(f ? `\n${f} FAILURES` : "\nALL PASS"); process.exit(f ? 1 : 0);
+console.log(f ? `\n${f} FAILURES` : "\nALL PASS"); // (추가) 문서 버전은 출력에서 코드로
+{ const { verCode } = await import("../../js/contract-docs.js"); ok("문서 버전 코드: 날짜가 안 보이고 같은 버전은 같은 코드", /^F-[0-9A-Z]{6}$/.test(verCode("2026.11")) && verCode("2026.11") === verCode("2026.11") && verCode("2026.11") !== verCode("2027.03")); }
+process.exit(f ? 1 : 0);
