@@ -508,6 +508,31 @@ $("btnColsDone").onclick = () => {
 
 $("btnAddEmp").onclick   = () => openEmp(null);
 $("btnExportList").onclick = () => exportList();
+$("btnCopyList").onclick = () => copyList();
+// 명단 복사: 지금 목록(검색·필터 그대로)을 원별로 묶어 "이름 · 직책" 줄로. 두 원 소속은 주 소속 원에 넣고 (+다른 원) 표시
+async function copyList() {
+  const list = lastList; if (!list.length) return toast("복사할 직원이 없습니다.", true);
+  const orgs = state.orgs.filter((o) => o.type !== "hq");
+  const rank = (id) => { const i = orgs.findIndex((o) => o.id === id); return i < 0 ? 999 : i; };
+  const groups = new Map();
+  for (const e of list) { const k = e.orgId || (e.orgIds || [])[0] || ""; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); }
+  const st = $("fltStatus")?.selectedOptions?.[0]?.textContent?.trim() || "";
+  const lines = [`자라다 직원 명단${st && !st.includes("전체") ? ` (${st})` : ""} · ${list.length}명 · ${todayStr()}`];
+  for (const [k, arr] of [...groups].sort((a, b) => rank(a[0]) - rank(b[0]))) {
+    lines.push("", `[${k ? orgName(k) : "소속 없음"}] ${arr.length}명`);
+    arr.sort((a, b) => (a.name || "").localeCompare(b.name || "", "ko"));
+    for (const e of arr) {
+      const more = (e.orgIds || []).filter((x) => x !== k).map(orgName);
+      const stTag = e.status && e.status !== "active" ? ` [${STATUS[e.status] || e.status}]` : "";
+      lines.push(`${e.name || "—"}${e.position ? ` · ${e.position}` : ""}${more.length ? ` (+${more.join(", ")})` : ""}${stTag}`);
+    }
+  }
+  const text = lines.join("\n");
+  try { await navigator.clipboard.writeText(text); }
+  catch { const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); }
+  audit("export", { detail: `직원 명단 복사 ${list.length}명` });
+  toast(`${list.length}명 명단을 복사했습니다 (원별)`);
+}
 // 내보내기: 지금 목록(검색·필터 그대로)을 ‘표시 항목’ 순서대로 엑셀(.xlsx)로. 엑셀 도구를 못 불러오면 CSV로
 async function exportList() {
   const list = lastList; if (!list.length) return toast("내보낼 직원이 없습니다.", true);
