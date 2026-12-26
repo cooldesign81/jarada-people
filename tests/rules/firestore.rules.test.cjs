@@ -67,7 +67,7 @@ const emp = (o) => ({ name: "직원", email: "x@jarada.kr", orgId: "banpo", orgI
   await t("email query for claim", true, () => as("u_n6", "newbie@jarada.kr").collection("employees").where("email", "==", "newbie@jarada.kr").limit(1).get());
   await t("email claim: HR-level employee needs matching level", true, () => as("u_h2", "hrp@jarada.kr").doc("roles/u_h2").set({ level: "hr", orgId: "hq", employeeId: "emp_0008" }));
   const anonCtx = (uid) => env.authenticatedContext(uid, { firebase: { sign_in_provider: "anonymous" } }).firestore();
-  await t("token claim ok", true, () => anonCtx("a1").doc("roles/a1").set({ level: "staff", employeeId: "emp_0003", selfToken: "tok123" }));
+  await t("token claim (링크 폐지) denied", false, () => anonCtx("a1").doc("roles/a1").set({ level: "staff", employeeId: "emp_0003", selfToken: "tok123" }));
   await t("token claim wrong token", false, () => anonCtx("a2").doc("roles/a2").set({ level: "staff", employeeId: "emp_0003", selfToken: "nope" }));
   await t("token claim empty token on emp w/o token", false, () => anonCtx("a3").doc("roles/a3").set({ level: "staff", employeeId: "emp_0005", selfToken: "" }));
   await t("token claim admin level", false, () => anonCtx("a4").doc("roles/a4").set({ level: "admin", employeeId: "emp_0003", selfToken: "tok123" }));
@@ -331,7 +331,7 @@ const emp = (o) => ({ name: "직원", email: "x@jarada.kr", orgId: "banpo", orgI
   const aok = anonCtx("a_ok"), abad = anonCtx("a_bad");
   // 등록 링크는 2026-11 폐지 — 링크로 만든 권한(selfToken)은 더 이상 직원 문서를 못 읽는다
   await t("link (폐지): token role cannot read employee", false, () => aok.doc("employees/emp_0003").get());
-  await t("link: valid token reads/writes personalInfo", true, () => aok.doc("employees/emp_0003/private/personalInfo").set({ address: "링크로 입력", updatedAt: TS() }, { merge: true }));
+  await t("link (폐지): token cannot write personalInfo", false, () => aok.doc("employees/emp_0003/private/personalInfo").set({ address: "링크로 입력", updatedAt: TS() }, { merge: true }));
   await t("link: valid token CANNOT rewrite an existing residentFront", false, () => aok.doc("employees/emp_0003/private/residentFront").set({ value: "810825" }));
   await t("link: token role cannot read others", false, () => aok.doc("employees/emp_0005").get());
   await t("link: mismatching token is rejected", false, () => abad.doc("employees/emp_0003").get());
@@ -342,7 +342,7 @@ const emp = (o) => ({ name: "직원", email: "x@jarada.kr", orgId: "banpo", orgI
   await t("link: email-claimed staff unaffected by link expiry", true, () => stf.doc("employees/emp_0003").get());
   await setEmp({ selfTokenExpires: TSf(86400000) });
   await t("link (폐지): renewed expiry still blocked", false, () => aok.doc("employees/emp_0003").get());
-  await t("link: new claim with valid token", true, () => anonCtx("a_new2").doc("roles/a_new2").set({ level: "staff", employeeId: "emp_0003", selfToken: "tokA" }));
+  await t("link (폐지): new claim denied", false, () => anonCtx("a_new2").doc("roles/a_new2").set({ level: "staff", employeeId: "emp_0003", selfToken: "tokA" }));
   await setEmp({ selfToken: firebase.firestore.FieldValue.delete(), selfTokenExpires: firebase.firestore.FieldValue.delete() });
   await t("link: revoked (token deleted) blocks existing session", false, () => aok.doc("employees/emp_0003").get());
   await t("link: revoked blocks private writes", false, () => aok.doc("employees/emp_0003/private/personalInfo").set({ address: "y", updatedAt: TS() }, { merge: true }));
