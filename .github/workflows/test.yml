@@ -7,7 +7,7 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04   # ubuntu-latest(26.04)는 지금 Playwright가 크롬을 못 깔아서 고정
     defaults:
       run:
         working-directory: tests
