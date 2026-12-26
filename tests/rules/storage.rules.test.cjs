@@ -41,7 +41,7 @@ const S = (uid) => env.authenticatedContext(uid, CL[uid]).storage();
   await t("self uploads public doc", true, () => put(stf, "hr/emp_0003/pub/diploma__5__d.pdf"));
   await t("self uploads secret doc", true, () => put(stf, "hr/emp_0003/sec/residentCopy__5__r.pdf"));
   await t("self cannot upload eval", false, () => put(stf, "hr/emp_0003/sec/eval__5__e.xlsx"));
-  await t("self cannot upload etc", false, () => put(stf, "hr/emp_0003/sec/etc__5__e.png"));
+  await t("self uploads etc (2026-12 직원 기타 올리기 허용)", true, () => put(stf, "hr/emp_0003/sec/etc__5__e.png"));
   await t("self cannot upload to others", false, () => put(stf, "hr/emp_0005/pub/resume__5__x.pdf"));
   await t("self wrong key in pub", false, () => put(stf, "hr/emp_0003/pub/bankbookCopy__5__x.pdf"));
   await t("self file name without ts", false, () => put(stf, "hr/emp_0003/pub/resume__abc__x.pdf"));
