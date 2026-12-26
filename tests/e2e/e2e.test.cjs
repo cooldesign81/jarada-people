@@ -2188,14 +2188,14 @@ const buf = (s) => Buffer.from(s);
     ok("AB detail save fills birthDate", (await S(p2.page, "employees/emp_0003")).birthDate === "1977-05-13");
     ok("AB toast mentions it", (await p2.page.textContent("#toast")).includes("생년월일"));
     await p2.page.fill("#dFront", "990909"); await p2.page.click("#dBtnRrn"); await p2.page.waitForTimeout(400);
-    ok("AB existing birthDate is not overwritten", (await S(p2.page, "employees/emp_0003")).birthDate === "1977-05-13");
+    ok("AB birthDate follows new RRN (2026-12 주민번호 우선)", (await S(p2.page, "employees/emp_0003")).birthDate === "1999-09-09");
     await p2.ctx.close();
     // 일괄 등록: 생년월일 칸이 비어 있으면 주민번호로 채움, 있으면 그대로
     await page.goto(BASE + "/index.html#employees"); await page.waitForSelector("#tblEmp tbody tr"); await page.click("#btnBulk"); await page.waitForSelector("#dlgBulk[open]");
     await page.fill("#bulkText", "이름\t이메일\t소속 지점\t주민등록번호\t생년월일\n가\tb1@jarada.kr\t안양 평촌원\t900101-2234567\t\n나\tb2@jarada.kr\t안양 평촌원\t900101-2234567\t1991-02-02");
     await page.click("#btnBulkSave"); await page.waitForTimeout(900);
     const all = Object.values(await page.evaluate(() => globalThis.__mockStore.employees));
-    ok("AB bulk fills only empty birthDate", all.find((e) => e.email === "b1@jarada.kr")?.birthDate === "1990-01-01" && all.find((e) => e.email === "b2@jarada.kr")?.birthDate === "1991-02-02");
+    ok("AB bulk birthDate from RRN (주민번호 우선)", all.find((e) => e.email === "b1@jarada.kr")?.birthDate === "1990-01-01" && all.find((e) => e.email === "b2@jarada.kr")?.birthDate === "1990-01-01");
     // ----- 급여 배포 후 수정·삭제 -----
     await page.goto(BASE + "/index.html#admin"); await page.waitForSelector("#adminTabs"); await page.click('#adminTabs [data-t="slips"]'); await page.waitForSelector("#dsZone");
     await page.selectOption("#dsType", "salary"); await page.fill("#dsMonth", "2026-09");
