@@ -602,7 +602,7 @@ function slotHtml(item) {
         <span class="file-acts"><button class="btn btn-secondary btn-sm" data-dl="${esc(f.path)}" data-name="${esc(f.orig)}">다운로드</button>
         <button class="btn btn-danger btn-sm" data-del-file="${esc(f.path)}" data-del-name="${esc(f.orig)}">삭제</button></span></div>`).join("");
   } else {
-    status = n ? `<span class="file-status">✔ ${n > 1 ? `${n}개 ` : ""}등록됨 (열람은 ${PUB_KEYS.includes(key) ? "담당 관리자" : "최고관리자"}만 가능)</span>` : `<span class="file-status empty">미등록</span>`;
+    status = n ? `<span class="file-status">✔ 이미 ${n > 1 ? `${n}개 ` : ""}등록됨 (열람은 ${PUB_KEYS.includes(key) ? "담당 관리자" : "최고관리자"}만 가능)</span>` : `<span class="file-status empty">미등록</span>`;
   }
   const zone = `<div class="dropzone${n ? " hidden" : ""}" data-zone="${key}"><div class="dz-title">📎 파일을 끌어다 놓거나 클릭해서 선택</div><div class="sub">(여러 개 선택 가능)</div><input type="file" data-up="${key}" multiple hidden></div>`;
   return `<div class="file-slot" data-slot="${key}"><div class="label-row"><div class="label">${item.label}</div><div>${status}</div></div>${list}
