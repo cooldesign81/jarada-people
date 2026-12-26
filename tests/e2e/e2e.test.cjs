@@ -158,7 +158,7 @@ const buf = (s) => Buffer.from(s);
     await page.waitForTimeout(5);
     await page.setInputFiles('[data-up="resume"]', { name: "이력서_v2.pdf", mimeType: "application/pdf", buffer: buf("pdf2") }); await page.waitForTimeout(250);
     fl = await FILES(page);
-    ok("B resume replaced (old removed)", fl.filter((p) => p.includes("/resume__")).length === 1 && fl.some((p) => p.endsWith("이력서_v2.pdf")), fl.join(","));
+    ok("B resume second file kept (2026-12 칸마다 여러 개)", fl.filter((p) => p.includes("/resume__")).length === 2 && fl.some((p) => p.endsWith("이력서_v2.pdf")), fl.join(","));
     await page.setInputFiles('[data-up="bankbookCopy"]', { name: "통장.jpg", mimeType: "image/jpeg", buffer: buf("jpg") }); await page.waitForTimeout(250);
     ok("B secret to sec", (await FILES(page)).some((p) => p.startsWith("hr/emp_0003/sec/bankbookCopy__")));
     await page.setInputFiles("#dEvalInput", [{ name: "평가1.xlsx", mimeType: "application/octet-stream", buffer: buf("a") }, { name: "평가2.xlsx", mimeType: "application/octet-stream", buffer: buf("b") }]); await page.waitForTimeout(350);
@@ -171,7 +171,9 @@ const buf = (s) => Buffer.from(s);
     // 삭제(평가 파일 1개) 후 고정 서류 삭제
     await page.click('#dEval [data-del-path] >> nth=0'); await page.waitForTimeout(250);
     ok("B eval delete", (await count(page, "#dEval .file-slot")) === 1);
-    await page.click('[data-slot="resume"] [data-del-key]'); await page.waitForTimeout(250);
+    await page.click('[data-slot="resume"] [data-del-file] >> nth=0'); await page.waitForTimeout(250);
+    ok("B resume one of two deleted, flag still true", (await FILES(page)).filter((p) => p.includes("/resume__")).length === 1 && (await S(page, "employees/emp_0003/private/flags")).uploaded.resume === true);
+    await page.click('[data-slot="resume"] [data-del-file] >> nth=0'); await page.waitForTimeout(250);
     ok("B resume deleted & flag false", !(await FILES(page)).some((p) => p.includes("/resume__")) && (await S(page, "employees/emp_0003/private/flags")).uploaded.resume === false);
 
     // 등록 링크는 폐지: 링크 칸·버튼 없음
