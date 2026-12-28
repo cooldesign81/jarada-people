@@ -37,6 +37,10 @@ ok("조항 번호는 넣은 조항만 순서대로(인센티브·식대 끄면 4
 const hcHtml = buildDocHtml("labor", { ...L, hoursCustomOn: true, hoursCustom: "월·수 14:00 ~ 19:00\n금 15:00 ~ 20:00 <격주>" }, { autoPrint: false });
 ok("근로시간 직접 쓰기: 켜면 줄마다 들어가고 평일·토요일 시간은 빠짐", hcHtml.includes("월·수 14:00 ~ 19:00") && hcHtml.includes("금 15:00 ~ 20:00 &lt;격주&gt;") && !hcHtml.includes("주말: 토"));
 ok("근로시간 직접 쓰기: 꺼져 있거나 비어 있으면 원래 시간", buildDocHtml("labor", { ...L, hoursCustomOn: false, hoursCustom: "월 10:00" }, { autoPrint: false }).includes("주말: 토") && buildDocHtml("labor", { ...L, hoursCustomOn: true, hoursCustom: "  " }, { autoPrint: false }).includes("주말: 토"));
+ok("근로시간 원칙 조항: 기본은 1일 8시간 문구", h.includes("1일 8시간, 1주 40시간을 원칙으로"));
+const hr = buildDocHtml("labor", { ...L, hoursRule: "근로시간은 휴게시간을 제외하고 1주 15시간으로 한다." }, { autoPrint: false });
+ok("근로시간 원칙 조항: 고쳐 쓰면 바뀐 글이 들어감", hr.includes("1주 15시간으로 한다") && !hr.includes("1일 8시간, 1주 40시간"));
+ok("근로시간 원칙 조항: 비어 있으면(예전 계약서) 기본 문구", buildDocHtml("labor", { ...L, hoursRule: "" }, { autoPrint: false }).includes("1일 8시간, 1주 40시간을 원칙으로"));
 ok("HTML 특수문자는 이스케이프", buildDocHtml("labor", { ...L, name: "<b>x</b>", duties: "a&b" }, { autoPrint: false }).includes("&lt;b&gt;x&lt;/b&gt;"));
 
 // 개인정보 동의서

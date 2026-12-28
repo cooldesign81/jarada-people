@@ -67,6 +67,7 @@ export const FIELDS = {
     T("hoursCustomOn", "근로시간 직접 쓰기 (파트타임 등 — 켜면 위 평일·토요일 시간 대신 아래 글이 들어감)", "o", { type: "check", wide: true }),
     T("hoursCustom", "근로시간 직접 쓰기 내용 (줄마다 한 줄씩, 예: 월·수 14:00 ~ 19:00)", "o", { type: "textarea", wide: true, rows: 4, max: 1000 }),
     T("breakText", "휴게시간 (분·시간대)", "o"),
+    T("hoursRule", "근로시간 원칙 조항 (1일 8시간·1주 40시간 문구 — 파트타임이면 고쳐 쓰세요. 비우면 기본 문구)", "o", { type: "textarea", wide: true, rows: 4, max: 1000 }),
     T("holidayText", "휴일 조항", "o", { type: "textarea", wide: true }),
     T("noticeOn", "특기사항(퇴사 통보) 넣기", "o", { type: "check" }), T("noticeDays", "퇴사 예정 통보 (일 전)", "o", { type: "number" }),
     T("terminateDays", "계약 해지 사전 통보 (일 전)", "o", { type: "number" }),
@@ -112,11 +113,12 @@ export const CUSTOM_TEMPLATES = [
     body: "본인은 {회사}에서 안내한 아래 사항을 모두 읽고 이해하였으며, 이에 따를 것을 확인합니다.\n\n- 안내 내용 : " },
 ];
 
+export const HOURS_RULE_DEFAULT = "근로시간은 휴게시간을 제외하고 1일 8시간, 1주 40시간을 원칙으로 하되, 근로기준법에 따라 1주일에 12시간 한도로 연장근로를 실시할 수 있음에 동의하며 “갑”은 “을”에게 업무상의 필요에 의하여, 연장근로, 야간근로 및 휴일근로를 명할 수 있으며 “을”은 이에 포괄적으로 합의한 것으로 본다.";
 export const LABOR_DEFAULT = {
   place: "본점 또는 지점", duties: "교육, 상담, 환경구성, 커리큘럼 제작 등", probOn: true, probMonths: 2,
   payCalc: "급여는  매월 1일에서 매월 말일까지 계산하여 익월 10일 지급한다.", incentiveOn: true, incentiveHead: 42, incentiveAmt: 30000,
   mealOn: true, mealAmt: 200000, weekdayLabel: "평일: 화-금", weekdayStart: "11:00", weekdayEnd: "20:00",
-  satOn: true, satLabel: "주말: 토", satStart: "09:00", satEnd: "18:00", breakText: "60분(12:30~13:30)",
+  satOn: true, satLabel: "주말: 토", satStart: "09:00", satEnd: "18:00", breakText: "60분(12:30~13:30)", hoursRule: HOURS_RULE_DEFAULT,
   holidayText: "설연휴(3일), 추석연휴(3일), 주휴일(월요일, 전주 만근한 경우에 한하여 유급으로 한다)", noticeOn: true, noticeDays: 60, terminateDays: 30, extra: "",
 };
 export const CONSENT_DEFAULT = {
@@ -256,7 +258,7 @@ function laborBody(v, sg) {
     <tr><th>근로시간<br>및<br>휴게시간</th><td colspan="3"><ol class="cl">
       <li>근로 : ${hours.join("<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;")}</li>
       <li>휴게 : 근무시간 중 ${esc(v.breakText)}을 휴게시간으로 부여한다.</li>
-      <li>근로시간은 휴게시간을 제외하고 1일 8시간, 1주 40시간을 원칙으로 하되, 근로기준법에 따라 1주일에 12시간 한도로 연장근로를 실시할 수 있음에 동의하며 “갑”은 “을”에게 업무상의 필요에 의하여, 연장근로, 야간근로 및 휴일근로를 명할 수 있으며 “을”은 이에 포괄적으로 합의한 것으로 본다.</li>
+      <li>${nl(String(v.hoursRule || "").trim() || HOURS_RULE_DEFAULT)}</li>
       <li>사용자는 제1항의 소정근로시간 외 연장, 야간 및 휴일근로가 발생한 경우 근로기준법 제57조(보상휴가제)에 따라 근로자대표와의 서면합의를 통해 임금을 지급하는 것을 갈음하여 휴가를 줄 수 있다.</li>
       <li>사용자는 업무상 필요한 경우 제1항의 근로시간 범위내에서 근로자의 근무일 및 근무시간을 조정할 수 있다.</li>
       <li>근로기준법에 의해 연차휴가를 부여하여 사용함을 원칙으로 한다. 단, 취업규칙에서 정한 날은 연차유급휴가로 대체하여 사용한다. 기타 연차휴가에 관한 사항은 근로기준법 등에 따른다.<br>근로기준법 제61조(연차 유급휴가의 사용촉진)을 시행한다</li>
