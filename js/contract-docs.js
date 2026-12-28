@@ -64,6 +64,8 @@ export const FIELDS = {
     T("mealOn", "식대·중식 조항 넣기", "o", { type: "check" }), T("mealAmt", "식대 (원)", "o", { type: "number" }),
     T("weekdayLabel", "평일 표시", "o"), T("weekdayStart", "평일 근로 시작", "o", { type: "time" }), T("weekdayEnd", "평일 근로 종료", "o", { type: "time" }),
     T("satOn", "토요일 근로 넣기", "o", { type: "check" }), T("satLabel", "토요일 표시", "o"), T("satStart", "토요일 근로 시작", "o", { type: "time" }), T("satEnd", "토요일 근로 종료", "o", { type: "time" }),
+    T("hoursCustomOn", "근로시간 직접 쓰기 (파트타임 등 — 켜면 위 평일·토요일 시간 대신 아래 글이 들어감)", "o", { type: "check", wide: true }),
+    T("hoursCustom", "근로시간 직접 쓰기 내용 (줄마다 한 줄씩, 예: 월·수 14:00 ~ 19:00)", "o", { type: "textarea", wide: true, rows: 4, max: 1000 }),
     T("breakText", "휴게시간 (분·시간대)", "o"),
     T("holidayText", "휴일 조항", "o", { type: "textarea", wide: true }),
     T("noticeOn", "특기사항(퇴사 통보) 넣기", "o", { type: "check" }), T("noticeDays", "퇴사 예정 통보 (일 전)", "o", { type: "number" }),
@@ -224,7 +226,9 @@ function laborBody(v, sg) {
     "상기 수당외 그 밖에 상여금은 명절, 추석명절, 하계휴가 등에 회사의 사정에 따라 지급할 수 있다."];
   if (incOn) pay.push(`담당인원이 ${esc(v.incentiveHead)}명을 초과하는 경우 인원당 ${won(v.incentiveAmt)}원의 인센티브를 지급한다.`);
   if (mealOn) pay.push(`식대 ${won(v.mealAmt)}원 또는 중식 제공 중 선택한다. 식대 제공( ${v.mealChoice === "meal" ? "○" : "&nbsp;&nbsp;&nbsp;"} ), 중식 제공( ${v.mealChoice === "lunch" ? "○" : "&nbsp;&nbsp;&nbsp;"} )`);
-  const hours = [
+  const customHours = bool(v.hoursCustomOn) && String(v.hoursCustom || "").trim()
+    ? String(v.hoursCustom).trim().split(/\n+/).map((l) => esc(l.trim())).filter(Boolean) : null;
+  const hours = customHours || [
     `${esc(v.weekdayStart ? hhmm(v.weekdayStart) : "")} ~ ${esc(hhmm(v.weekdayEnd))} (${esc(String(v.weekdayLabel || "").replace(/^평일:\s*/, "평일: "))})`,
     ...(satOn ? [`${esc(hhmm(v.satStart))} ~ ${esc(hhmm(v.satEnd))} (${esc(String(v.satLabel || "").replace(/^주말:\s*/, "주말: "))})`] : []),
   ];

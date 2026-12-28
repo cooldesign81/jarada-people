@@ -34,6 +34,9 @@ ok("추가 특약이 기타 근로조건에 들어감", o.includes("근무지 �
 const o2 = buildDocHtml("labor", { ...L, probMonths: 3, incentiveHead: 30, incentiveAmt: 50000, mealAmt: 150000, mealChoice: "lunch", noticeDays: 30, terminateDays: 14, weekdayStart: "10:00", weekdayEnd: "19:00", breakText: "60분(13:00~14:00)", company: "피크코퍼레이션(주)" }, { autoPrint: false });
 ok("옵션 값 바꾸기가 문서에 반영", o2.includes("3개월의 수습") && o2.includes("30명을 초과하는 경우 인원당 50,000원") && o2.includes("식대 150,000원") && o2.includes("중식 제공( ○ )") && o2.includes("퇴사 예정일 30일 이전") && o2.includes("14일 이전에 사전 통보") && o2.includes("10:00 ~ 19:00") && o2.includes("13:00~14:00") && o2.includes("피크코퍼레이션(주)"));
 ok("조항 번호는 넣은 조항만 순서대로(인센티브·식대 끄면 4개)", ((o.match(/<ol class="cl"><li>급여는/g) || []).length === 1) && (o.split("급여내역")[1].split("</ol>")[0].match(/<li>/g) || []).length === 4);
+const hcHtml = buildDocHtml("labor", { ...L, hoursCustomOn: true, hoursCustom: "월·수 14:00 ~ 19:00\n금 15:00 ~ 20:00 <격주>" }, { autoPrint: false });
+ok("근로시간 직접 쓰기: 켜면 줄마다 들어가고 평일·토요일 시간은 빠짐", hcHtml.includes("월·수 14:00 ~ 19:00") && hcHtml.includes("금 15:00 ~ 20:00 &lt;격주&gt;") && !hcHtml.includes("주말: 토"));
+ok("근로시간 직접 쓰기: 꺼져 있거나 비어 있으면 원래 시간", buildDocHtml("labor", { ...L, hoursCustomOn: false, hoursCustom: "월 10:00" }, { autoPrint: false }).includes("주말: 토") && buildDocHtml("labor", { ...L, hoursCustomOn: true, hoursCustom: "  " }, { autoPrint: false }).includes("주말: 토"));
 ok("HTML 특수문자는 이스케이프", buildDocHtml("labor", { ...L, name: "<b>x</b>", duties: "a&b" }, { autoPrint: false }).includes("&lt;b&gt;x&lt;/b&gt;"));
 
 // 개인정보 동의서
